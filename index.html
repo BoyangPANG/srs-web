@@ -65,6 +65,7 @@
   .rates button[data-q="3"] { background: var(--r3); } .rates button[data-q="4"] { background: var(--r4); }
   .rates button.suggested { border-color: var(--text); font-weight: 700; }
   .hidden { display: none !important; }
+  .mix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   /* bottom bar while rating: thumb-reachable, always visible */
   #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--bg);
     border-top: 1px solid var(--border); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
@@ -110,6 +111,13 @@
       </div>
       <label for="size">Questions per batch</label>
       <input id="size" type="number" min="1" max="60" value="10" inputmode="numeric">
+      <label>Mix in % — new / due / weak</label>
+      <div class="mix">
+        <input id="mix-new" type="number" min="0" max="100" inputmode="numeric" aria-label="new %">
+        <input id="mix-due" type="number" min="0" max="100" inputmode="numeric" aria-label="due %">
+        <input id="mix-weak" type="number" min="0" max="100" inputmode="numeric" aria-label="weak %">
+      </div>
+      <div class="muted" id="mixinfo" style="margin-top:4px"></div>
       <div class="stats">
         <div><b id="n-due">–</b><span>due</span></div>
         <div><b id="n-new">–</b><span>new</span></div>
@@ -343,7 +351,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const SUPABASE_URL = "https://yfrjvfsmucbgvcpduwoe.supabase.co";
 const SUPABASE_KEY = "sb_publishable__ns-QZNlAQD0zchO8NJaug_VaGcighc";          // publishable key: safe in a web page (RLS protects the data)
-const BANK_NAMES = { spanish_grammar_quiz: "Spanish grammar", german_grammar_quiz: "German grammar" };
+const BANK_NAMES = { spanish_grammar_quiz: "Spanish", german_grammar_quiz: "German" };
 const EMPTY = new Set(["ø", "Ø", "∅", "-", "—", "(nothing)"]);
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -474,12 +482,30 @@ function refreshHome() {
   sel.value = banks.includes(prev) ? prev : banks[0];
   $("level").value = store.get("qsrs_level", "All");
   $("size").value = store.get("qsrs_size", 10);
+  const mix = store.get("qsrs_mix", [15, 55, 30]);
+  [$("mix-new").value, $("mix-due").value, $("mix-weak").value] = mix;
+  mixInfo();
   const t = FSRS.today(), c = { New: 0, Due: 0, Learning: 0, Mastered: 0 };
   for (const i of filtered()) c[FSRS.status(i.st, t)]++;
   $("n-due").textContent = c.Due; $("n-new").textContent = c.New;
   $("n-learn").textContent = c.Learning; $("n-master").textContent = c.Mastered;
   showSaveState();
 }
+function readMix() {
+  const m = ["mix-new", "mix-due", "mix-weak"].map(id => Math.max(0, parseInt($(id).value, 10) || 0));
+  return m.some(x => x > 0) ? m : [15, 55, 30];
+}
+function mixInfo() {
+  // how many of each the next batch will (at most) take, like build_batch does
+  const size = Math.max(1, Math.min(60, parseInt($("size").value, 10) || 10));
+  const m = readMix(), tot = m.reduce((a, b) => a + b, 0);
+  const n = FSRS.pyRound(size * m[0] / tot), d = FSRS.pyRound(size * m[1] / tot);
+  $("mixinfo").textContent = `Next batch: up to ${n} new · ${d} due · ${Math.max(0, size - n - d)} weak ` +
+    `(empty slots are filled from the other groups)`;
+}
+for (const id of ["size", "mix-new", "mix-due", "mix-weak"]) $(id).addEventListener("input", () => {
+  store.set("qsrs_mix", readMix()); mixInfo();
+});
 for (const id of ["bank", "level"]) $(id).addEventListener("change", () => {
   store.set("qsrs_bank", $("bank").value); store.set("qsrs_level", $("level").value); refreshHome();
 });
@@ -502,7 +528,9 @@ function start() {
   store.set("qsrs_size", size);
   const pool = filtered();
   if (!pool.length) return;
-  const batch = FSRS.buildBatch(pool, FSRS.today(), size);
+  const mix = readMix();
+  store.set("qsrs_mix", mix);
+  const batch = FSRS.buildBatch(pool, FSRS.today(), size, mix);
   session = { bank: $("bank").value, queue: batch.map(it => ({ it, relearn: false })), total: batch.length,
               results: [], cur: null, history: [] };
   show("quiz");
