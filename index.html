@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quiz SRS">
+<title>Quiz SRS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ctext x='32' y='45' font-family='Arial' font-weight='bold' font-size='38' fill='white' text-anchor='middle'%3EQ%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231d4ed8'/%3E%3Ctext x='32' y='45' font-family='Arial' font-weight='bold' font-size='38' fill='white' text-anchor='middle'%3EQ%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --text: #1c2430; --muted: #6b7686; --border: #dde2ea;
+    --accent: #1d4ed8; --accent-text: #fff; --right: #15803d; --wrong: #c0392b;
+    --right-bg: #dcf5e3; --wrong-bg: #fbe0dd;
+    --r1: #f6c6c6; --r2: #f7dfb4; --r3: #e0e6b8; --r4: #c4e8bf; --rt: #1c2430;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17191d; --card: #22252b; --text: #e6e8ec; --muted: #98a0ac; --border: #343840;
+      --accent: #4f7cf0; --right: #4ade80; --wrong: #f87171; --right-bg: #1f3a29; --wrong-bg: #45262a;
+      --r1: #6b3434; --r2: #6b5a2c; --r3: #55602f; --r4: #2f5e38; --rt: #e6e8ec;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 22px; margin: 4px 0 14px; display: flex; align-items: center; gap: 10px; }
+  h1 .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  label { font-size: 14px; color: var(--muted); display: block; margin: 10px 0 4px; }
+  input, select { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); }
+  button { font: inherit; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 12px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); width: 100%; font-weight: 600; }
+  button.link { border: none; background: none; color: var(--accent); padding: 6px 0; font-size: 15px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; margin-top: 12px; }
+  .stats b { display: block; font-size: 20px; }
+  .stats span { font-size: 12px; color: var(--muted); }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  #question { font-size: 21px; line-height: 1.4; margin: 8px 0 4px; word-wrap: break-word; }
+  #question.right { color: var(--right); } #question.wrong { color: var(--wrong); }
+  .opts { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+  .opt { text-align: left; display: flex; gap: 12px; align-items: baseline; padding: 14px 16px; font-size: 18px; }
+  .opt .k { font-weight: 700; color: var(--muted); min-width: 1.1em; }
+  .opt.right { background: var(--right-bg); border-color: var(--right); }
+  .opt.wrong { background: var(--wrong-bg); border-color: var(--wrong); }
+  #feedback { min-height: 22px; margin: 10px 2px 0; font-weight: 600; }
+  #feedback.right { color: var(--right); } #feedback.wrong { color: var(--wrong); }
+  #explain { white-space: pre-wrap; font-size: 16px; }
+  #explain .ans { font-weight: 700; margin-bottom: 8px; }
+  .rates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .rates button { padding: 10px 4px; color: var(--rt); border: 2px solid transparent; font-size: 15px; line-height: 1.2; }
+  .rates button small { display: block; font-size: 12px; opacity: .8; }
+  .rates button[data-q="1"] { background: var(--r1); } .rates button[data-q="2"] { background: var(--r2); }
+  .rates button[data-q="3"] { background: var(--r3); } .rates button[data-q="4"] { background: var(--r4); }
+  .rates button.suggested { border-color: var(--text); font-weight: 700; }
+  .hidden { display: none !important; }
+  ul.missed { padding-left: 18px; margin: 8px 0 0; } ul.missed li { margin: 6px 0; }
+  .err { color: var(--wrong); font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="logo">Q</span>Quiz SRS <span class="spacer"></span><span id="netstate" class="muted"></span></h1>
+
+  <!-- login -->
+  <section id="v-login" class="hidden">
+    <div class="card">
+      <p class="muted" style="margin-top:0">Sign in with the account you created in Supabase.</p>
+      <form id="login-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <div style="height:14px"></div>
+        <button class="primary" type="submit">Sign in</button>
+        <div id="login-err" class="err"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- home -->
+  <section id="v-home" class="hidden">
+    <div class="card">
+      <div class="grid2">
+        <div><label for="bank">Question bank</label><select id="bank"></select></div>
+        <div><label for="level">Level up to</label>
+          <select id="level"><option>All</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select></div>
+      </div>
+      <label for="size">Questions per batch</label>
+      <input id="size" type="number" min="1" max="60" value="10" inputmode="numeric">
+      <div class="stats">
+        <div><b id="n-due">–</b><span>due</span></div>
+        <div><b id="n-new">–</b><span>new</span></div>
+        <div><b id="n-learn">–</b><span>learning</span></div>
+        <div><b id="n-master">–</b><span>mastered</span></div>
+      </div>
+      <div style="height:14px"></div>
+      <button id="start" class="primary">Start batch</button>
+    </div>
+    <div class="row muted">
+      <span id="savestate"></span><span class="spacer"></span>
+      <button class="link" id="reload">Reload</button>
+      <button class="link" id="signout">Sign out</button>
+    </div>
+  </section>
+
+  <!-- quiz -->
+  <section id="v-quiz" class="hidden">
+    <div class="row muted" style="margin-bottom:8px">
+      <span id="progress"></span><span class="spacer"></span>
+      <button class="link" id="endbatch">End batch</button>
+    </div>
+    <div class="card">
+      <div class="row"><span id="caption" class="muted"></span><span class="spacer"></span><span id="levelchip" class="chip"></span></div>
+      <div id="question"></div>
+      <div id="opts" class="opts"></div>
+      <div id="feedback"></div>
+    </div>
+    <div id="answer" class="card hidden">
+      <div id="explain"></div>
+      <div class="muted" id="meta" style="margin-top:10px"></div>
+    </div>
+    <div id="rates" class="rates hidden">
+      <button data-q="1">1<small>Again</small></button>
+      <button data-q="2">2<small>Hard</small></button>
+      <button data-q="3">3<small>Good</small></button>
+      <button data-q="4">4<small>Easy</small></button>
+    </div>
+  </section>
+
+  <!-- summary -->
+  <section id="v-summary" class="hidden">
+    <div class="card">
+      <h2 style="margin:0 0 8px">Batch complete</h2>
+      <div id="score"></div>
+      <div id="missed-wrap"></div>
+    </div>
+    <div class="grid2">
+      <button class="primary" id="again">Next batch</button>
+      <button id="home">Back</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// FSRS-6 scheduling, priority and batch building — a line-by-line port of srs.py
+// (Vocab SRS / Quiz SRS), so web and desktop schedule identically.
+const FSRS = (() => {
+  const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796,
+             1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
+  const MAX_INTERVAL = 730, MASTERED_STABILITY = 21, S_MIN = 0.001, D_MIN = 1, D_MAX = 10;
+  const AGAIN = 1, HARD = 2, GOOD = 3, EASY = 4;
+  const EARLY_REP_MAX = 3;
+  let retention = 0.9, fuzz = true;
+  const decay = -W[20];
+  const factor = Math.pow(0.9, 1 / decay) - 1;
+
+  // Python's round(): halves go to the even neighbour
+  function pyRound(x) {
+    const f = Math.floor(x), d = x - f;
+    if (Math.abs(d - 0.5) < 1e-12) return f % 2 === 0 ? f : f + 1;
+    return Math.round(x);
+  }
+  const clampD = d => Math.min(Math.max(d, D_MIN), D_MAX);
+  const R = (t, s) => Math.pow(1 + factor * Math.max(0, t) / s, decay);
+  const initS = g => Math.max(W[g - 1], S_MIN);
+  const initD = (g, clamp = true) => { const d = W[4] - Math.exp(W[5] * (g - 1)) + 1; return clamp ? clampD(d) : d; };
+  function nextD(d, g) {
+    const delta = -W[6] * (g - 3);
+    const d2 = d + (10 - d) * delta / 9;
+    return clampD(W[7] * initD(EASY, false) + (1 - W[7]) * d2);
+  }
+  function recallS(d, s, r, g) {
+    const hard = g === HARD ? W[15] : 1, easy = g === EASY ? W[16] : 1;
+    return s * (1 + Math.exp(W[8]) * (11 - d) * Math.pow(s, -W[9]) * (Math.exp((1 - r) * W[10]) - 1) * hard * easy);
+  }
+  function forgetS(d, s, r) {
+    const lt = W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp((1 - r) * W[14]);
+    return Math.min(lt, s / Math.exp(W[17] * W[18]));
+  }
+  function shortS(s, g) {
+    let inc = Math.exp(W[17] * (g - 3 + W[18])) * Math.pow(s, -W[19]);
+    if (g >= HARD) inc = Math.max(inc, 1);
+    return Math.max(s * inc, S_MIN);
+  }
+  function nextState(s, d, elapsed, g) {
+    if (s == null || d == null) return [initS(g), initD(g), null];
+    if (elapsed != null && elapsed < 1) return [shortS(s, g), nextD(d, g), 1];
+    const r = R(elapsed || 0, s);
+    const s2 = g === AGAIN ? forgetS(d, s, r) : recallS(d, s, r, g);
+    return [Math.max(s2, S_MIN), nextD(d, g), r];
+  }
+  function fuzzed(ivl, rnd) {
+    if (ivl < 2.5) return ivl;
+    let delta = 1;
+    for (const [a, b, f] of [[2.5, 7, 0.15], [7, 20, 0.1], [20, Infinity, 0.05]])
+      delta += f * Math.max(Math.min(ivl, b) - a, 0);
+    let lo = Math.max(2, pyRound(ivl - delta));
+    const hi = Math.min(pyRound(ivl + delta), MAX_INTERVAL);
+    lo = Math.min(lo, hi);
+    return Math.min(Math.floor(rnd() * (hi - lo + 1)) + lo, MAX_INTERVAL);
+  }
+  function nextInterval(s, rnd = Math.random) {
+    let ivl = s / factor * (Math.pow(retention, 1 / decay) - 1);
+    ivl = Math.min(Math.max(pyRound(ivl), 1), MAX_INTERVAL);
+    return fuzz ? fuzzed(ivl, rnd) : ivl;
+  }
+
+  // ---- dates (local calendar days, ISO yyyy-mm-dd)
+  const iso = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  const parse = s => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+  const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+  const today = () => iso(new Date());
+
+  // ---- item state  {reps, streak, stability, difficulty, interval, next_review, last_review,
+  //                   test_reviews, test_mistakes, mistake_history:[{rep,date,interval_before}], last_quality}
+  const isNew = st => !st.reps || st.stability == null;
+  const mistakeRate = st => st.test_reviews ? st.test_mistakes / st.test_reviews : 0;
+  const elapsedDays = (st, t) => st.last_review ? daysBetween(st.last_review, t) : null;
+  const isDue = (st, t) => !!st.next_review && st.next_review <= t;
+  const retrievability = (st, t) => isNew(st) ? null : R(elapsedDays(st, t) || 0, st.stability);
+  function status(st, t) {
+    if (isNew(st)) return "New";
+    if (isDue(st, t)) return "Due";
+    return st.stability >= MASTERED_STABILITY ? "Mastered" : "Learning";
+  }
+
+  function review(st, q, t, fromTest = true, rnd = Math.random) {
+    const elapsed = isNew(st) ? null : elapsedDays(st, t);
+    const oldInterval = st.interval;
+    const [s2, d2] = nextState(isNew(st) ? null : st.stability, isNew(st) ? null : st.difficulty, elapsed, q);
+    st.stability = s2; st.difficulty = d2;
+    st.reps += 1;
+    st.last_quality = q;
+    st.streak = q >= HARD ? st.streak + 1 : 0;
+    if (fromTest) {
+      st.test_reviews += 1;
+      if (q === AGAIN) {
+        st.test_mistakes += 1;
+        st.mistake_history.push({ rep: st.reps, date: t, interval_before: oldInterval });
+      }
+    }
+    st.interval = nextInterval(st.stability, rnd);
+    st.last_review = t;
+    st.next_review = addDays(t, st.interval);
+    return { elapsed };
+  }
+
+  function priority(st, t) {
+    if (isNew(st)) return 0;
+    const early = Math.min(6, 2 * st.mistake_history.filter(m => m.rep <= EARLY_REP_MAX).length);
+    return (1 - retrievability(st, t)) * 20 + mistakeRate(st) * 10 + (st.difficulty - 1) * 0.5 + early;
+  }
+
+  function weightedSample(items, weights, k, rnd) {
+    items = items.slice(); weights = weights.slice();
+    const out = [];
+    while (items.length && out.length < k) {
+      const total = weights.reduce((a, b) => a + b, 0);
+      let x = rnd() * total, i = 0;
+      while (i < weights.length - 1 && x >= weights[i]) { x -= weights[i]; i++; }
+      out.push(items.splice(i, 1)[0]); weights.splice(i, 1);
+    }
+    return out;
+  }
+
+  // items: [{id, st, ...}] in sheet order
+  function buildBatch(items, t, size = 18, mix = [15, 55, 30], rnd = Math.random) {
+    const total = mix.reduce((a, b) => a + b, 0) || 1;
+    const nNew = pyRound(size * mix[0] / total), nDue = pyRound(size * mix[1] / total);
+    const newPool = items.filter(w => isNew(w.st));
+    const duePool = items.filter(w => !isNew(w.st) && isDue(w.st, t))
+      .sort((a, b) => priority(b.st, t) - priority(a.st, t));
+    let chosen = duePool.slice(0, nDue).concat(newPool.slice(0, nNew));
+    let picked = new Set(chosen);
+    const rest = items.filter(w => !isNew(w.st) && !picked.has(w));
+    chosen = chosen.concat(weightedSample(rest, rest.map(w => priority(w.st, t) + 0.5), size - chosen.length, rnd));
+    if (chosen.length < size) {
+      picked = new Set(chosen);
+      chosen = chosen.concat(newPool.filter(w => !picked.has(w)).slice(0, size - chosen.length));
+    }
+    for (let i = chosen.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [chosen[i], chosen[j]] = [chosen[j], chosen[i]]; }
+    return chosen;
+  }
+
+  // "3@2026-11-12(1d); ..." <-> [{rep, date, interval_before}]
+  const parseHistory = v => v ? [...String(v).matchAll(/(\d+)@(\d{4}-\d{2}-\d{2})\((\d+)d\)/g)]
+      .map(m => ({ rep: +m[1], date: m[2], interval_before: +m[3] })) : [];
+  const formatHistory = h => h.map(m => `${m.rep}@${m.date}(${m.interval_before}d)`).join("; ");
+
+  return { AGAIN, HARD, GOOD, EASY, EASY_SECONDS: 8, nextState, nextInterval, review, priority, buildBatch,
+           status, isNew, isDue, retrievability, mistakeRate, parseHistory, formatHistory, today, addDays,
+           pyRound, setRetention: r => { retention = r; }, setFuzz: f => { fuzz = f; } };
+})();
+if (typeof module !== "undefined") module.exports = FSRS;
+
+</script>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SUPABASE_URL = "https://yfrjvfsmucbgvcpduwoe.supabase.co";
+const SUPABASE_KEY = "sb_publishable__ns-QZNlAQD0zchO8NJaug_VaGcighc";          // publishable key: safe in a web page (RLS protects the data)
+const BANK_NAMES = { spanish_grammar_quiz: "Spanish grammar", german_grammar_quiz: "German grammar" };
+const EMPTY = new Set(["ø", "Ø", "∅", "-", "—", "(nothing)"]);
+const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+let items = [];        // [{id, bank, question, options:{A..}, correct, level, explanation, sort_order, st}]
+let session = null;    // current batch
+
+// ------------------------------------------------------------------ views
+function show(v) {
+  for (const s of ["login", "home", "quiz", "summary"]) $("v-" + s).classList.toggle("hidden", s !== v);
+  window.scrollTo(0, 0);
+}
+
+// ------------------------------------------------------------------ cloud <-> state
+function toState(r) {
+  return {
+    reps: r?.repetitions || 0, streak: r?.streak || 0,
+    stability: r?.stability ?? null, difficulty: r?.difficulty ?? null,
+    interval: r?.interval_days || 0, next_review: r?.next_review || null, last_review: r?.last_review || null,
+    test_reviews: r?.test_reviews || 0, test_mistakes: r?.mistakes || 0,
+    mistake_history: FSRS.parseHistory(r?.mistake_history), last_quality: r?.last_score ?? null,
+  };
+}
+function stateRow(id, st) {
+  const t = FSRS.today();
+  return {
+    item_id: id, stability: st.stability == null ? null : +st.stability.toFixed(3),
+    difficulty: st.difficulty == null ? null : +st.difficulty.toFixed(3),
+    repetitions: st.reps, streak: st.streak, interval_days: st.interval, next_review: st.next_review,
+    last_review: st.last_review, test_reviews: st.test_reviews, mistakes: st.test_mistakes,
+    mistake_history: FSRS.formatHistory(st.mistake_history) || null, status: FSRS.status(st, t),
+    last_score: st.last_quality, updated_at: new Date().toISOString(),
+  };
+}
+
+async function selectAll(table, columns, filter) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    let q = sb.from(table).select(columns).range(from, from + 999);
+    if (filter) q = filter(q);
+    const { data, error } = await q;
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+async function loadData() {
+  $("netstate").textContent = "loading…";
+  try {
+    const [its, sts] = await Promise.all([
+      selectAll("quiz_items", "id,bank,question,options,correct,level,category,explanation,sort_order", q => q.eq("deleted", false)),
+      selectAll("quiz_state", "*"),
+    ]);
+    const byId = new Map(sts.map(s => [s.item_id, s]));
+    items = its.map(it => ({ ...it, st: toState(byId.get(it.id)) }))
+      .sort((a, b) => (a.bank > b.bank) - (a.bank < b.bank) || (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9));
+    // answers made offline (still in the outbox) are already in the cached state: keep them
+    const cached = store.get("qsrs_cache", null);
+    if (cached && pendingCount()) {
+      const cst = new Map(cached.items.map(i => [i.id, i.st]));
+      for (const it of items) if (cst.has(it.id) && (cst.get(it.id).reps || 0) > it.st.reps) it.st = cst.get(it.id);
+    }
+    store.set("qsrs_cache", { at: Date.now(), items });
+    $("netstate").textContent = "";
+  } catch (e) {
+    const cached = store.get("qsrs_cache", null);
+    if (!cached) throw e;
+    items = cached.items;
+    $("netstate").textContent = "offline";
+  }
+}
+
+// ------------------------------------------------------------------ outbox (works offline)
+let flushing = false;
+const pendingCount = () => store.get("qsrs_outbox", []).length;
+function enqueue(table, row, conflict) {
+  const box = store.get("qsrs_outbox", []);
+  box.push({ table, row, conflict });
+  store.set("qsrs_outbox", box);
+  store.set("qsrs_cache", { at: Date.now(), items });
+  flush();
+}
+async function flush() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    let box = store.get("qsrs_outbox", []);
+    while (box.length) {
+      const { table, row, conflict } = box[0];
+      const { error } = await sb.from(table).upsert(row, { onConflict: conflict });
+      if (error) { $("netstate").textContent = navigator.onLine ? "upload error" : "offline"; break; }
+      box = store.get("qsrs_outbox", []);
+      box.shift();
+      store.set("qsrs_outbox", box);
+    }
+    if (!box.length && $("netstate").textContent !== "loading…") $("netstate").textContent = "";
+  } catch { $("netstate").textContent = "offline"; }
+  finally { flushing = false; showSaveState(); }
+}
+function showSaveState() {
+  const n = pendingCount();
+  $("savestate").textContent = n ? `${n} change${n > 1 ? "s" : ""} waiting to upload` : "All answers saved ✓";
+}
+window.addEventListener("online", flush);
+
+// ------------------------------------------------------------------ home
+function filtered() {
+  const bank = $("bank").value, top = $("level").value;
+  const allowed = top === "All" ? null : new Set(LEVELS.slice(0, LEVELS.indexOf(top) + 1));
+  return items.filter(i => i.bank === bank && (!allowed || !i.level || allowed.has(String(i.level).toUpperCase())));
+}
+function refreshHome() {
+  const banks = [...new Set(items.map(i => i.bank))];
+  const sel = $("bank"), prev = sel.value || store.get("qsrs_bank", banks[0]);
+  sel.replaceChildren(...banks.map(b => { const o = document.createElement("option"); o.value = b; o.textContent = BANK_NAMES[b] || b; return o; }));
+  sel.value = banks.includes(prev) ? prev : banks[0];
+  $("level").value = store.get("qsrs_level", "All");
+  $("size").value = store.get("qsrs_size", 10);
+  const t = FSRS.today(), c = { New: 0, Due: 0, Learning: 0, Mastered: 0 };
+  for (const i of filtered()) c[FSRS.status(i.st, t)]++;
+  $("n-due").textContent = c.Due; $("n-new").textContent = c.New;
+  $("n-learn").textContent = c.Learning; $("n-master").textContent = c.Mastered;
+  showSaveState();
+}
+for (const id of ["bank", "level"]) $(id).addEventListener("change", () => {
+  store.set("qsrs_bank", $("bank").value); store.set("qsrs_level", $("level").value); refreshHome();
+});
+
+// ------------------------------------------------------------------ quiz
+function filledSentence(q, ans) {
+  let fill = EMPTY.has(ans.trim()) ? "" : ans.trim();
+  const m = /_{2,}/.exec(q);
+  if (!m) return q;
+  const before = q.slice(0, m.index).replace(/[¿¡—\s]*$/, "");
+  if (fill && (!before || /[.!?…]$/.test(before))) fill = fill[0].toUpperCase() + fill.slice(1);
+  let out = q.slice(0, m.index) + fill + q.slice(m.index + m[0].length);
+  out = out.replace(/\s{2,}/g, " ").replace(/([¿¡—]) /g, "$1").replace(/ ([.,;:?!])/g, "$1");
+  if (!fill && !before) out = out.slice(0, 1).toUpperCase() + out.slice(1);
+  return out.trim();
+}
+
+function start() {
+  const size = Math.max(1, Math.min(60, parseInt($("size").value, 10) || 10));
+  store.set("qsrs_size", size);
+  const pool = filtered();
+  if (!pool.length) return;
+  const batch = FSRS.buildBatch(pool, FSRS.today(), size);
+  session = { bank: $("bank").value, queue: batch.map(it => ({ it, relearn: false })), total: batch.length,
+              results: [], cur: null };
+  show("quiz");
+  next();
+}
+
+function next() {
+  if (!session.queue.length) return finish();
+  const { it, relearn } = session.queue.shift();
+  Object.assign(session, { cur: it, relearn, state: "answer", shownAt: performance.now(), secs: null, suggested: null });
+  const left = session.queue.filter(x => x.relearn).length + (relearn ? 1 : 0);
+  $("progress").textContent = `Question ${Math.min(session.results.length + 1, session.total)} / ${session.total}` +
+    (left ? `  ·  relearning ${left}` : "");
+  $("caption").textContent = relearn ? "Relearning · not scored" : "Choose the right option";
+  $("levelchip").textContent = it.level || "";
+  $("levelchip").classList.toggle("hidden", !it.level);
+  const q = $("question"); q.textContent = it.question; q.className = "";
+  session.shown = Object.entries(it.options || {}).filter(([, v]) => v != null && String(v).trim() !== "");
+  for (let i = session.shown.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [session.shown[i], session.shown[j]] = [session.shown[j], session.shown[i]]; }
+  const box = $("opts");
+  box.replaceChildren(...session.shown.map(([, text], i) => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    const k = document.createElement("span"); k.className = "k"; k.textContent = String.fromCharCode(65 + i);
+    const t = document.createElement("span"); t.textContent = text;
+    b.append(k, t);
+    b.addEventListener("click", () => choose(i));
+    return b;
+  }));
+  $("feedback").textContent = ""; $("feedback").className = "";
+  $("answer").classList.add("hidden"); $("rates").classList.add("hidden");
+}
+
+function choose(pos) {
+  if (session.state !== "answer") return;
+  const it = session.cur;
+  session.secs = (performance.now() - session.shownAt) / 1000;
+  const right = session.shown.findIndex(([k]) => k === String(it.correct).toUpperCase());
+  const ok = pos === right;
+  [...$("opts").children].forEach((b, i) => {
+    b.disabled = true;
+    if (i === right) b.classList.add("right");
+    else if (i === pos) b.classList.add("wrong");
+  });
+  const secs = ` (${Math.round(session.secs)} s)`;
+  let msg, suggested;
+  if (ok && session.secs <= FSRS.EASY_SECONDS) [msg, suggested] = ["✔ Correct — instant" + secs, FSRS.EASY];
+  else if (ok) [msg, suggested] = ["✔ Correct" + secs + " · guessed? choose 2 Hard", FSRS.GOOD];
+  else [msg, suggested] = [`✘ The answer is ${String.fromCharCode(65 + right)}`, FSRS.AGAIN];
+  $("feedback").textContent = msg; $("feedback").className = ok ? "right" : "wrong";
+  const rightText = right >= 0 ? session.shown[right][1] : "";
+  const q = $("question"); q.textContent = filledSentence(it.question, rightText); q.className = ok ? "right" : "wrong";
+  const ex = $("explain"); ex.replaceChildren();
+  const a = document.createElement("div"); a.className = "ans";
+  a.textContent = `Correct answer: ${String.fromCharCode(65 + right)}  ${rightText}`;
+  ex.append(a, document.createTextNode(it.explanation || ""));
+  const st = it.st, t = FSRS.today();
+  $("meta").textContent = FSRS.isNew(st) ? `${it.id} · new question` :
+    `${it.id} · recall today ${Math.round(FSRS.retrievability(st, t) * 100)}% · stability ${st.stability.toFixed(1)} d · ` +
+    `mistakes ${st.test_mistakes}/${st.test_reviews}`;
+  $("answer").classList.remove("hidden");
+  session.suggested = suggested;
+  for (const b of $("rates").children) b.classList.toggle("suggested", +b.dataset.q === suggested);
+  $("rates").classList.remove("hidden");
+  session.state = "rate";
+  $("rates").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function rate(q) {
+  if (session.state !== "rate") return;
+  session.state = "busy";
+  const it = session.cur, t = FSRS.today();
+  const info = FSRS.review(it.st, q, t, !session.relearn);
+  if (!session.relearn) session.results.push({ it, q });
+  enqueue("quiz_reviews", {
+    uuid: crypto.randomUUID(), item_id: it.id, ts: new Date().toISOString(), rating: q,
+    seconds: session.secs == null ? null : Math.round(session.secs * 10) / 10, elapsed_days: info.elapsed,
+    stability: +it.st.stability.toFixed(3), difficulty: +it.st.difficulty.toFixed(3),
+    next_review: it.st.next_review, mode: session.relearn ? "relearn" : "test", device: "Web",
+  }, "uuid");
+  enqueue("quiz_state", stateRow(it.id, it.st), "item_id");
+  if (q === FSRS.AGAIN) session.queue.push({ it, relearn: true });
+  next();
+}
+for (const b of $("rates").children) b.addEventListener("click", () => rate(+b.dataset.q));
+
+function finish() {
+  const n = session.results.length, good = session.results.filter(r => r.q >= FSRS.HARD).length;
+  if (n) {
+    const now = new Date(), pad = x => String(x).padStart(2, "0");
+    enqueue("records", { uuid: crypto.randomUUID(), app: "quiz", book: session.bank, day: FSRS.today(),
+      finish_time: `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+      set_size: n, correct_pct: Math.round(good / n * 10000) / 10000, device: "Web" }, "uuid");
+  }
+  $("score").textContent = `First-try score: ${good} / ${n}` + (n ? `  (${Math.round(good / n * 100)}%)` : "");
+  const missed = session.results.filter(r => r.q === FSRS.AGAIN);
+  const wrap = $("missed-wrap"); wrap.replaceChildren();
+  const p = document.createElement("p"); p.className = "muted";
+  if (missed.length) {
+    p.textContent = "To watch (they come back sooner):";
+    const ul = document.createElement("ul"); ul.className = "missed";
+    for (const { it } of missed) {
+      const li = document.createElement("li");
+      li.textContent = filledSentence(it.question, String(it.options[String(it.correct).toUpperCase()] || ""));
+      ul.append(li);
+    }
+    wrap.append(p, ul);
+  } else { p.textContent = "No mistakes in this batch. 🎉"; wrap.append(p); }
+  session.state = "done";
+  show("summary");
+}
+
+// keyboard (on a computer): A–D choose, 1–4 rate, Enter = suggested rating
+document.addEventListener("keydown", e => {
+  if (!session || $("v-quiz").classList.contains("hidden") || e.target.tagName === "INPUT") return;
+  const k = e.key.toUpperCase();
+  if (session.state === "answer" && /^[A-E]$/.test(k)) choose(k.charCodeAt(0) - 65);
+  else if (session.state === "rate" && /^[1-4]$/.test(k)) rate(+k);
+  else if (session.state === "rate" && e.key === "Enter") rate(session.suggested);
+});
+
+$("start").addEventListener("click", start);
+$("again").addEventListener("click", () => { refreshHome(); start(); });
+$("home").addEventListener("click", () => { refreshHome(); show("home"); });
+$("endbatch").addEventListener("click", () => { session.queue = []; finish(); });
+$("reload").addEventListener("click", async () => { await flush(); await loadData(); refreshHome(); });
+$("signout").addEventListener("click", async () => {
+  if (pendingCount() && !confirm("Some answers are not uploaded yet. Sign out anyway?")) return;
+  await sb.auth.signOut(); show("login");
+});
+$("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("login-err").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) { $("login-err").textContent = error.message; return; }
+  await enter();
+});
+
+async function enter() {
+  try {
+    await loadData();
+  } catch (e) {
+    $("netstate").textContent = "";
+    $("login-err").textContent = "Could not load the questions: " + (e.message || e);
+    show("login"); return;
+  }
+  refreshHome();
+  show("home");
+  flush();
+}
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) await enter();
+  else show("login");
+})();
+</script>
+</body>
+</html>
