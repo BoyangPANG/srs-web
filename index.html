@@ -65,6 +65,17 @@
   .rates button[data-q="3"] { background: var(--r3); } .rates button[data-q="4"] { background: var(--r4); }
   .rates button.suggested { border-color: var(--text); font-weight: 700; }
   .hidden { display: none !important; }
+  /* bottom bar while rating: thumb-reachable, always visible */
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--bg);
+    border-top: 1px solid var(--border); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  #bar .inner { max-width: 720px; margin: 0 auto; }
+  #bar .rates { margin-top: 0; }
+  #bar .rates button { padding: 8px 2px; }
+  #next { margin-top: 8px; padding: 14px; font-size: 18px; }
+  #bar .hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  body.barpad main { padding-bottom: 190px; }
+  #v-quiz { touch-action: pan-y; }
+  .prevtag { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   ul.missed { padding-left: 18px; margin: 8px 0 0; } ul.missed li { margin: 6px 0; }
   .err { color: var(--wrong); font-size: 14px; margin-top: 8px; }
 </style>
@@ -131,13 +142,33 @@
       <div id="explain"></div>
       <div class="muted" id="meta" style="margin-top:10px"></div>
     </div>
-    <div id="rates" class="rates hidden">
+    <div class="muted" id="swipehint" style="text-align:center;margin-top:4px">Swipe → to look at the previous question</div>
+  </section>
+
+  <!-- previous question (read only) -->
+  <section id="v-prev" class="hidden">
+    <div class="row muted" style="margin-bottom:8px">
+      <span class="prevtag">Previous question</span><span class="spacer"></span>
+      <button class="link" id="prevback">Back ›</button>
+    </div>
+    <div class="card">
+      <div id="p-question" style="font-size:21px;line-height:1.4"></div>
+      <div id="p-result" style="margin-top:10px;font-weight:600"></div>
+    </div>
+    <div class="card"><div id="p-explain" style="white-space:pre-wrap;font-size:16px"></div></div>
+    <div class="muted" style="text-align:center">Swipe ← or tap Back to continue</div>
+  </section>
+
+  <div id="bar" class="hidden"><div class="inner">
+    <div id="rates" class="rates">
       <button data-q="1">1<small>Again</small></button>
       <button data-q="2">2<small>Hard</small></button>
       <button data-q="3">3<small>Good</small></button>
       <button data-q="4">4<small>Easy</small></button>
     </div>
-  </section>
+    <button id="next" class="primary">Next ›</button>
+    <div class="hint">or swipe ← · Next takes the highlighted rating</div>
+  </div></div>
 
   <!-- summary -->
   <section id="v-summary" class="hidden">
@@ -327,8 +358,13 @@ let items = [];        // [{id, bank, question, options:{A..}, correct, level, e
 let session = null;    // current batch
 
 // ------------------------------------------------------------------ views
+function showBar(on) {
+  $("bar").classList.toggle("hidden", !on);
+  document.body.classList.toggle("barpad", on);
+}
 function show(v) {
-  for (const s of ["login", "home", "quiz", "summary"]) $("v-" + s).classList.toggle("hidden", s !== v);
+  for (const s of ["login", "home", "quiz", "prev", "summary"]) $("v-" + s).classList.toggle("hidden", s !== v);
+  if (v !== "quiz") showBar(false);
   window.scrollTo(0, 0);
 }
 
@@ -468,7 +504,7 @@ function start() {
   if (!pool.length) return;
   const batch = FSRS.buildBatch(pool, FSRS.today(), size);
   session = { bank: $("bank").value, queue: batch.map(it => ({ it, relearn: false })), total: batch.length,
-              results: [], cur: null };
+              results: [], cur: null, history: [] };
   show("quiz");
   next();
 }
@@ -497,7 +533,8 @@ function next() {
     return b;
   }));
   $("feedback").textContent = ""; $("feedback").className = "";
-  $("answer").classList.add("hidden"); $("rates").classList.add("hidden");
+  $("answer").classList.add("hidden"); showBar(false);
+  $("swipehint").classList.toggle("hidden", !session.history.length);
 }
 
 function choose(pos) {
@@ -530,9 +567,11 @@ function choose(pos) {
   $("answer").classList.remove("hidden");
   session.suggested = suggested;
   for (const b of $("rates").children) b.classList.toggle("suggested", +b.dataset.q === suggested);
-  $("rates").classList.remove("hidden");
+  $("next").textContent = `Next ›   (${["", "Again", "Hard", "Good", "Easy"][suggested]})`;
+  showBar(true);
   session.state = "rate";
-  $("rates").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  session.view = { question: q.textContent, ok, chosen: pos >= 0 ? session.shown[pos][1] : "", rightText,
+                   rightLetter: String.fromCharCode(65 + right), explanation: it.explanation || "" };
 }
 
 function rate(q) {
@@ -541,6 +580,7 @@ function rate(q) {
   const it = session.cur, t = FSRS.today();
   const info = FSRS.review(it.st, q, t, !session.relearn);
   if (!session.relearn) session.results.push({ it, q });
+  session.history.push({ ...session.view, rating: q });
   enqueue("quiz_reviews", {
     uuid: crypto.randomUUID(), item_id: it.id, ts: new Date().toISOString(), rating: q,
     seconds: session.secs == null ? null : Math.round(session.secs * 10) / 10, elapsed_days: info.elapsed,
@@ -552,6 +592,45 @@ function rate(q) {
   next();
 }
 for (const b of $("rates").children) b.addEventListener("click", () => rate(+b.dataset.q));
+$("next").addEventListener("click", () => session && session.state === "rate" && rate(session.suggested));
+
+// previous question (read only)
+function showPrev() {
+  const h = session?.history?.[session.history.length - 1];
+  if (!h || session.state === "done") return;
+  $("p-question").textContent = h.question;
+  $("p-question").style.color = h.ok ? "var(--right)" : "var(--wrong)";
+  $("p-result").textContent = (h.ok ? "✔ You chose " : `✘ You chose “${h.chosen}” · correct: `) +
+    (h.ok ? h.chosen : `${h.rightLetter}  ${h.rightText}`) + `   · rated ${["", "Again", "Hard", "Good", "Easy"][h.rating]}`;
+  $("p-explain").textContent = h.explanation;
+  session.prevOpen = true;
+  show("prev");
+}
+function closePrev() {
+  if (!session?.prevOpen) return;
+  session.prevOpen = false;
+  show("quiz");
+  showBar(session.state === "rate");
+}
+$("prevback").addEventListener("click", closePrev);
+
+// swipe: ← next (takes the highlighted rating), → previous question
+let touch = null;
+document.addEventListener("touchstart", e => {
+  if (e.touches.length !== 1) { touch = null; return; }
+  touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", e => {
+  if (!touch || !session) return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+  const fast = Date.now() - touch.t < 700;
+  touch = null;
+  if (!fast || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (session.prevOpen) { if (dx < 0) closePrev(); return; }
+  if ($("v-quiz").classList.contains("hidden")) return;
+  if (dx < 0 && session.state === "rate") rate(session.suggested);
+  else if (dx > 0) showPrev();
+}, { passive: true });
 
 function finish() {
   const n = session.results.length, good = session.results.filter(r => r.q >= FSRS.HARD).length;
@@ -581,7 +660,11 @@ function finish() {
 
 // keyboard (on a computer): A–D choose, 1–4 rate, Enter = suggested rating
 document.addEventListener("keydown", e => {
-  if (!session || $("v-quiz").classList.contains("hidden") || e.target.tagName === "INPUT") return;
+  if (!session || e.target.tagName === "INPUT") return;
+  if (session.prevOpen) { if (e.key === "ArrowRight" || e.key === "Escape") closePrev(); return; }
+  if ($("v-quiz").classList.contains("hidden")) return;
+  if (e.key === "ArrowLeft") return showPrev();
+  if (e.key === "ArrowRight" && session.state === "rate") return rate(session.suggested);
   const k = e.key.toUpperCase();
   if (session.state === "answer" && /^[A-E]$/.test(k)) choose(k.charCodeAt(0) - 65);
   else if (session.state === "rate" && /^[1-4]$/.test(k)) rate(+k);
